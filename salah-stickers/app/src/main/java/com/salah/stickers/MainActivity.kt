@@ -41,49 +41,148 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var startInput: EditText
     private lateinit var endInput: EditText
+    private var selectedIsVideo = true
+    private var removeBackground = false
+    private var includeAudio = false
+    private val videoPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selected = uri; selectedIsVideo = true; showOptions() } }
+    private val imagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selected = uri; selectedIsVideo = false; showOptions() } }
 
-    private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            selected = uri
-            preview.setVideoURI(uri)
-            preview.setOnPreparedListener { it.isLooping = true; preview.start() }
-            status.text = "تم اختيار الفيديو. حدد بداية ونهاية المقطع."
-        }
-    }
+
+    private val ink = android.graphics.Color.rgb(13, 15, 30)
+    private val panel = android.graphics.Color.rgb(29, 32, 55)
+    private val muted = android.graphics.Color.rgb(174, 180, 205)
+    private val purple = android.graphics.Color.rgb(119, 82, 245)
+    private val cyan = android.graphics.Color.rgb(28, 169, 179)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(18, 16, 30)
-        window.navigationBarColor = android.graphics.Color.rgb(18, 16, 30)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(22, 28, 22, 22)
-            setBackgroundColor(android.graphics.Color.rgb(18, 16, 30))
+        window.statusBarColor = ink
+        window.navigationBarColor = ink
+        showHome()
+    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun card(color: Int, radius: Int = 22) = android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+    private fun label(s: String, size: Float, color: Int = -1, bold: Boolean = false) = TextView(this).apply {
+        text = s; textSize = size; setTextColor(color); gravity = Gravity.RIGHT
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(0, dp(5), 0, dp(5))
+    }
+    private fun button(s: String, color: Int, click: () -> Unit) = TextView(this).apply {
+        text = s; textSize = 16f; setTextColor(-1); gravity = Gravity.CENTER
+        typeface = android.graphics.Typeface.DEFAULT_BOLD; background = card(color, 18)
+        setPadding(dp(14), dp(17), dp(14), dp(17)); setOnClickListener { click() }
+    }
+    private fun root() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(26))
+        background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(ink, android.graphics.Color.rgb(20, 22, 42)))
+    }
+    private fun gap(r: LinearLayout, h: Int = 12) { r.addView(android.view.View(this), LinearLayout.LayoutParams(1, dp(h))) }
+    private fun show(r: LinearLayout) { setContentView(ScrollView(this).apply { isFillViewport = true; addView(r) }) }
+    private fun title(r: LinearLayout, sub: String) {
+        r.addView(label("Salah Stickers", 28f, -1, true))
+        r.addView(label(sub, 13f, muted)); gap(r, 18)
+    }
+    private fun showHome() {
+        val r = root(); title(r, "استيكراتك… بطريقتك ✨")
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(22))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(android.graphics.Color.rgb(105, 69, 226), android.graphics.Color.rgb(25, 165, 180))
+            ).apply { cornerRadius = dp(25).toFloat() }
         }
-        fun text(value: String, size: Float, color: Int = android.graphics.Color.WHITE) =
-            TextView(this).apply { text = value; textSize = size; setTextColor(color); setPadding(0, 10, 0, 10) }
-        root.addView(text("Salah Stickers ✂️", 27f))
-        root.addView(text("حوّل لحظات الفيديو إلى ملصقات ولقطات قابلة للمشاركة", 14f, 0xFFBDB6D8.toInt()))
-        preview = VideoView(this)
-        root.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 230))
-        val choose = Button(this).apply { text = "اختيار فيديو من الهاتف"; setOnClickListener { picker.launch("video/*") } }
-        root.addView(choose)
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        startInput = EditText(this).apply { hint = "البداية بالثواني"; inputType = 8194; setText("0"); setTextColor(-1); setHintTextColor(0xFFBDB6D8.toInt()) }
-        endInput = EditText(this).apply { hint = "النهاية بالثواني"; inputType = 8194; setText("5"); setTextColor(-1); setHintTextColor(0xFFBDB6D8.toInt()) }
-        row.addView(startInput, LinearLayout.LayoutParams(0, 58, 1f))
-        row.addView(endInput, LinearLayout.LayoutParams(0, 58, 1f))
-        root.addView(row)
-        root.addView(Button(this).apply { text = "تصدير المقطع بالصوت"; setOnClickListener { exportClip() } })
-        root.addView(Button(this).apply { text = "استخراج لقطة كستيكر WebP"; setOnClickListener { exportStickerFrame() } })
-        root.addView(Button(this).apply { text = "إنشاء ستيكر متحرك وإزالة الخلفية"; setOnClickListener { exportAnimatedSticker() } })
-        root.addView(Button(this).apply { text = "مشاركة آخر فيديو"; setOnClickListener { shareLastVideo() } })
-        root.addView(Button(this).apply { text = "مشاركة آخر صورة ستيكر"; setOnClickListener { shareLastSticker() } })
-        root.addView(Button(this).apply { text = "إضافة مجموعة الستيكرات إلى واتساب"; setOnClickListener { addStickerPackToWhatsApp() } })
-        status = text("اختار فيديو للبدء.", 14f, 0xFFBDB6D8.toInt())
-        root.addView(status)
-        root.addView(text("تنبيه: واتساب لا يدعم الصوت داخل ملصقاته. الصوت يُحفظ في مقطع فيديو منفصل. لقطة WebP هنا صورة ثابتة وليست حزمة ملصقات متحركة.", 12f, 0xFFFFD18B.toInt()))
-        val scroll = ScrollView(this); scroll.addView(root); setContentView(scroll)
+        hero.addView(label("حوّل صورك وفيديوهاتك\nلاستيكرات مميزة", 24f, -1, true))
+        hero.addView(label("بخطوات سهلة وواجهة بسيطة", 14f, 0xFFEDE9FF.toInt()))
+        r.addView(hero); gap(r, 24)
+        r.addView(label("ابدأ من هنا", 19f, -1, true)); gap(r, 8)
+        r.addView(button("▦   مكتبتي\nاستيكراتي المحفوظة", panel) { showLibrary() }, LinearLayout.LayoutParams(-1, dp(92)))
+        gap(r, 14)
+        r.addView(button("＋   إنشاء استيكر جديد", purple) { showCreate() }, LinearLayout.LayoutParams(-1, dp(76)))
+        gap(r, 22); r.addView(label("صورة • فيديو متحرك • فيديو بالصوت", 13f, muted))
+        show(r)
+    }
+    private fun showCreate() {
+        val r = root()
+        r.addView(button("‹   رجوع", panel) { showHome() }); gap(r, 18)
+        title(r, "اختار الملف اللي عايز تحوّله")
+        r.addView(label("اختار من معرض الموبايل", 19f, -1, true)); gap(r, 12)
+        r.addView(button("▧   صورة", panel) { imagePicker.launch("image/*") }, LinearLayout.LayoutParams(-1, dp(76)))
+        gap(r, 12)
+        r.addView(button("▶   فيديو", purple) { videoPicker.launch("video/*") }, LinearLayout.LayoutParams(-1, dp(76)))
+        gap(r, 18); r.addView(label("بعد الاختيار هتظهر لك المعاينة وإعدادات بسيطة.", 13f, muted))
+        show(r)
+    }
+    private fun showOptions() {
+        val r = root()
+        r.addView(button("‹   رجوع", panel) { showCreate() }); gap(r, 12)
+        title(r, if (selectedIsVideo) "إعدادات الفيديو" else "إعدادات الصورة")
+        if (selectedIsVideo) {
+            preview = VideoView(this)
+            r.addView(preview, LinearLayout.LayoutParams(-1, dp(210)))
+            selected?.let { preview.setVideoURI(it); preview.setOnPreparedListener { p -> p.isLooping = true; preview.start() } }
+            gap(r, 10); r.addView(label("مدة الاستيكر بالثواني", 15f, -1, true))
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            startInput = EditText(this).apply { hint = "من"; setText("0"); setTextColor(-1); setHintTextColor(muted); inputType = 8194; background = card(panel); setPadding(dp(12),0,dp(12),0) }
+            endInput = EditText(this).apply { hint = "إلى"; setText("5"); setTextColor(-1); setHintTextColor(muted); inputType = 8194; background = card(panel); setPadding(dp(12),0,dp(12),0) }
+            row.addView(startInput, LinearLayout.LayoutParams(0, dp(52), 1f))
+            row.addView(android.view.View(this), LinearLayout.LayoutParams(dp(10), 1))
+            row.addView(endInput, LinearLayout.LayoutParams(0, dp(52), 1f)); r.addView(row)
+            gap(r, 10)
+            r.addView(android.widget.Switch(this).apply {
+                text = "احتفظ بصوت الفيديو"; setTextColor(-1); isChecked = includeAudio
+                setOnCheckedChangeListener { _, v -> includeAudio = v }
+            })
+            r.addView(label("الصوت يُحفظ كفيديو MP4 منفصل؛ واتساب لا يضع صوتًا داخل الاستيكر.", 12f, muted))
+        } else {
+            val image = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; background = card(panel); setPadding(dp(8),dp(8),dp(8),dp(8)) }
+            selected?.let { image.setImageURI(it) }
+            r.addView(image, LinearLayout.LayoutParams(-1, dp(245)))
+        }
+        gap(r, 12)
+        r.addView(android.widget.Switch(this).apply {
+            text = "إزالة الخلفية"; setTextColor(-1); isChecked = removeBackground
+            setOnCheckedChangeListener { _, v -> removeBackground = v }
+        })
+        r.addView(label("اقفل الاختيار للاحتفاظ بالخلفية الأصلية.", 12f, muted))
+        gap(r, 16)
+        status = label("راجع اختياراتك ثم صدّر الاستيكر.", 13f, muted); r.addView(status)
+        gap(r, 8)
+        r.addView(button("تصدير الاستيكر", purple) {
+            if (selectedIsVideo) { exportAnimatedSticker(); if (includeAudio) exportClip() } else exportImageSticker()
+        }, LinearLayout.LayoutParams(-1, dp(62)))
+        gap(r, 10)
+        r.addView(button("إرسال / إضافة إلى واتساب", cyan) {
+            val count = File(filesDir, "wa_stickers").listFiles()?.count { it.extension.equals("webp", true) } ?: 0
+            if (count >= 3) addStickerPackToWhatsApp() else shareLastSticker()
+        }, LinearLayout.LayoutParams(-1, dp(58)))
+        show(r)
+    }
+    private fun showLibrary() {
+        val r = root(); r.addView(button("‹   رجوع", panel) { showHome() }); gap(r, 12)
+        title(r, "استيكراتي المحفوظة")
+        val dir = File(filesDir, "library").apply { mkdirs() }
+        val files = dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList()
+        if (files.isEmpty()) {
+            r.addView(label("مكتبتك لسه فاضية", 20f, -1, true))
+            r.addView(label("أي استيكر تصدّره هيظهر هنا.", 13f, muted))
+        } else files.forEach { file ->
+            val item = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = card(panel); setPadding(dp(12),dp(8),dp(12),dp(8)) }
+            item.addView(label(file.name, 12f, -1), LinearLayout.LayoutParams(0,-2,1f))
+            item.addView(button("مشاركة", purple) {
+                val mime = if (file.extension.equals("mp4", true)) "video/mp4" else "image/webp"
+                val collection = if (mime == "video/mp4") MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME,file.name); put(MediaStore.MediaColumns.MIME_TYPE,mime); put(MediaStore.MediaColumns.RELATIVE_PATH,if (mime=="video/mp4") "Movies/SalahStickers" else "Pictures/SalahStickers") }
+                val u = contentResolver.insert(collection,values)
+                if (u != null) { contentResolver.openOutputStream(u)?.use { out -> file.inputStream().use { it.copyTo(out) } }; startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type=mime; putExtra(Intent.EXTRA_STREAM,u); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) },"مشاركة")) }
+            })
+            r.addView(item, LinearLayout.LayoutParams(-1,-2)); gap(r,8)
+        }
+        show(r)
+    }
+    private fun saveToLibrary(source: File, name: String = source.name) {
+        try { val dir = File(filesDir, "library").apply { mkdirs() }; source.inputStream().use { input -> File(dir,name).outputStream().use { input.copyTo(it) } } } catch (_: Exception) {}
     }
 
     private fun exportClip() {
