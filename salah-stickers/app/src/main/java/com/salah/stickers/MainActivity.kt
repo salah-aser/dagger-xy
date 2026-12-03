@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
                     return@button
                 }
                 try {
-                    val uri = FileProvider.getUriForFile(this, "\${packageName}.fileprovider", file)
+                    val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "video/mp4"
                         putExtra(Intent.EXTRA_STREAM, uri)
@@ -192,7 +192,7 @@ class MainActivity : ComponentActivity() {
                     }
                     startActivity(Intent.createChooser(send, "مشاركة الفيديو الأصلي بالصوت"))
                 } catch (e: Exception) {
-                    Toast.makeText(this, "تعذر مشاركة الفيديو: \${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "تعذر مشاركة الفيديو: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             })
             r.addView(item, LinearLayout.LayoutParams(-1,-2)); gap(r,8)
