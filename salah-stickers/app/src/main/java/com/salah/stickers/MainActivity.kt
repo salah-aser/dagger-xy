@@ -185,6 +185,41 @@ class MainActivity : ComponentActivity() {
         try { val dir = File(filesDir, "library").apply { mkdirs() }; source.inputStream().use { input -> File(dir,name).outputStream().use { input.copyTo(it) } } } catch (_: Exception) {}
     }
 
+
+    private fun exportImageSticker() {
+        val uri = selected ?: run { status.text = "اختار صورة الأول."; return }
+        try {
+            val source = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+                ?: throw IllegalStateException("مش قادر أفتح الصورة.")
+            val scale = minOf(512f / source.width, 512f / source.height)
+            val w = (source.width * scale).toInt().coerceAtLeast(1)
+            val h = (source.height * scale).toInt().coerceAtLeast(1)
+            val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(android.graphics.Color.TRANSPARENT)
+            val left = (512 - w) / 2f
+            val top = (512 - h) / 2f
+            canvas.drawBitmap(source, null, RectF(left, top, left + w, top + h), null)
+            source.recycle()
+            val temp = File(cacheDir, "salah_image_" + System.currentTimeMillis() + ".webp")
+            temp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.WEBP, 90, it) }
+            bitmap.recycle()
+            val name = "Salah_Image_Sticker_" + System.currentTimeMillis() + ".webp"
+            saveToLibrary(temp, name)
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/webp")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SalahStickers")
+            }
+            val dest = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("تعذر حفظ ملف الاستيكر.")
+            contentResolver.openOutputStream(dest)?.use { out -> temp.inputStream().use { it.copyTo(out) } }
+            lastSticker = dest
+            temp.delete()
+            status.text = if (removeBackground) "تم تصدير الصورة. إزالة الخلفية للصور هتتوفر في تحديث قادم." else "تم إنشاء الاستيكر وحفظه في مكتبتك."
+        } catch (e: Exception) { status.text = "فشل إنشاء الاستيكر: " + e.message }
+    }
+
     private fun exportClip() {
         val uri = selected ?: run { status.text = "اختار فيديو الأول."; return }
         val start = ((startInput.text.toString().toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) * 1000.0).toLong()
