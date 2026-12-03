@@ -411,20 +411,15 @@ class MainActivity : ComponentActivity() {
                 val packDir = File(filesDir, "wa_stickers").apply { mkdirs() }
                 File(packDir, stickerName).outputStream().use { output -> temp.inputStream().use { it.copyTo(output) } }
                 contentResolver.notifyChange(Uri.parse("content://${StickerContentProvider.AUTHORITY}/metadata"), null)
-                val values = ContentValues().apply {
-                    put(MediaStore.Images.Media.DISPLAY_NAME, stickerName)
-                    put(MediaStore.Images.Media.MIME_TYPE, "image/webp")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SalahStickers")
-                }
-                val dest = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                    ?: throw IllegalStateException("تعذر إنشاء ملف الستيكر.")
-                contentResolver.openOutputStream(dest)?.use { output -> temp.inputStream().use { it.copyTo(output) } }
-                    ?: throw IllegalStateException("تعذر حفظ ملف الستيكر.")
-                lastSticker = dest
-                lastAnimatedSticker = dest
+                lastSticker = Uri.fromFile(File(packDir, stickerName))
+                lastAnimatedSticker = lastSticker
                 saveToLibrary(temp, stickerName)
                 temp.delete()
-                runOnUiThread { status.text = "تم إنشاء ستيكر WebP متحرك وإزالة الخلفية وحفظه في Pictures/SalahStickers." }
+                contentResolver.notifyChange(Uri.parse("content://${StickerContentProvider.AUTHORITY}/metadata"), null)
+                runOnUiThread {
+                    status.text = "تم إنشاء الاستيكر المتحرك وحفظه داخل المكتبة فقط، من غير إضافته لمعرض الصور."
+                    onComplete?.invoke()
+                }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "فشل إنشاء الستيكر: ${e.message ?: "خطأ غير معروف"}" }
             } finally {
@@ -442,22 +437,34 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(intent, "مشاركة الفيديو"))
     }
 
-    private fun addStickerPackToWhatsApp() {
-        val packDir = File(filesDir, "wa_stickers")
+    private fun addStickerPackToWhatsApp(animated: Boolean) {
+        val packDir = File(filesDir, if (animated) "wa_stickers" else "static_stickers")
         val count = packDir.listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
         if (count < 3) {
-            status.text = "صدّر 3 استيكرات متحركة على الأقل لإضافتها إلى واتساب. الحد الأقصى للمجموعة 10 استيكرات."
+            status.text = if (animated) "لازم تحفظ 3 استيكرات متحركة على الأقل قبل إضافة المجموعة."
+                else "لازم تحفظ 3 استيكرات صور ثابتة على الأقل قبل إضافة المجموعة."
             return
         }
-        try {
-            val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
-                putExtra("sticker_pack_id", StickerContentProvider.PACK_ID)
-                putExtra("sticker_pack_authority", StickerContentProvider.AUTHORITY)
-                putExtra("sticker_pack_name", "Salah Stickers")
-            }
-            startActivity(intent)
-        } catch (e: Exception) {
-            status.text = "مش قادر أفتح واتساب لإضافة المجموعة: ${e.message}"
+        if (count > 30) { status.text = "المجموعة فيها أكتر من 30 استيكر. احذف الزائد الأول."; return }
+        val authority = if (animated) StickerContentProvider.AUTHORITY else StaticStickerContentProvider.AUTHORITY
+        val packId = if (animated) StickerContentProvider.PACK_ID else StaticStickerContentProvider.PACK_ID
+        val packName = if (animated) "Salah Animated Stickers" else "Salah Photo Stickers"
+        val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
+            putExtra("sticker_pack_id", packId)
+            putExtra("sticker_pack_authority", authority)
+            putExtra("sticker_pack_name", packName)
+        }
+        val targets = listOf("com.whatsapp", "com.whatsapp.w4b").filter { packageManager.getLaunchIntentForPackage(it) != null }
+        if (targets.isEmpty()) { status.text = "نزّل واتساب أو واتساب بيزنس الأول."; return }
+        if (targets.size == 1) {
+            try { intent.setPackage(targets.first()); startActivity(intent) }
+            catch (e: Exception) { status.text = "تعذر فتح واتساب: ${e.message}" }
+        } else {
+            AlertDialog.Builder(this).setTitle("اختار التطبيق")
+                .setItems(arrayOf("WhatsApp", "WhatsApp Business")) { _, which ->
+                    try { intent.setPackage(targets[which]); startActivity(intent) }
+                    catch (e: Exception) { status.text = "تعذر فتح واتساب: ${e.message}" }
+                }.show()
         }
     }
 
