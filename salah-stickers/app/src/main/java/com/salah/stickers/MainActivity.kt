@@ -153,11 +153,7 @@ class MainActivity : ComponentActivity() {
             if (selectedIsVideo) { exportAnimatedSticker { if (includeAudio) exportClip() } } else exportImageSticker()
         }, LinearLayout.LayoutParams(-1, dp(62)))
         gap(r, 10)
-        r.addView(button("إضافة مجموعة الاستيكرات إلى واتساب", cyan) {
-            val count = File(filesDir, "wa_stickers").listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
-            if (count >= 3) addStickerPackToWhatsApp()
-            else status.text = "لازم تصدّر 3 استيكرات متحركة على الأقل. واتساب لا يضيف استيكرًا منفردًا بهذه الطريقة، ومشاركة الملف كصورة لن تجعله استيكرًا."
-        }, LinearLayout.LayoutParams(-1, dp(58)))
+        r.addView(label("بعد حفظ 3 استيكرات أو أكثر، افتح مكتبتي لإضافة المجموعة كاملة إلى واتساب.", 12f, muted))
         show(r)
     }
     private fun showLibrary() {
@@ -378,8 +374,6 @@ class MainActivity : ComponentActivity() {
                 val packDir = File(filesDir, "wa_stickers").apply { mkdirs() }
                 File(packDir, stickerName).outputStream().use { output -> temp.inputStream().use { it.copyTo(output) } }
                 contentResolver.notifyChange(Uri.parse("content://${StickerContentProvider.AUTHORITY}/metadata"), null)
-                lastSticker = Uri.fromFile(File(packDir, stickerName))
-                lastAnimatedSticker = lastSticker
                 saveToLibrary(temp, stickerName)
                 temp.delete()
                 contentResolver.notifyChange(Uri.parse("content://${StickerContentProvider.AUTHORITY}/metadata"), null)
@@ -396,12 +390,6 @@ class MainActivity : ComponentActivity() {
                 temp.delete()
             }
         }.start()
-    }
-
-    private fun shareLastVideo() {
-        val uri = lastVideo ?: run { status.text = "صدّر مقطع فيديو الأول."; return }
-        val intent = Intent(Intent.ACTION_SEND).apply { type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        startActivity(Intent.createChooser(intent, "مشاركة الفيديو"))
     }
 
     private fun addStickerPackToWhatsApp(animated: Boolean) {
