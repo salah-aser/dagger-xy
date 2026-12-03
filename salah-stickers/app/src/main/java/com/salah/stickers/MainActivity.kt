@@ -469,11 +469,10 @@ class MainActivity : ComponentActivity() {
         val packDir = File(filesDir, if (animated) "wa_stickers" else "static_stickers")
         val count = packDir.listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
         if (count < 3) {
-            status.text = if (animated) "لازم تحفظ 3 استيكرات متحركة على الأقل قبل إضافة المجموعة."
-                else "لازم تحفظ 3 استيكرات صور ثابتة على الأقل قبل إضافة المجموعة."
+            Toast.makeText(this, if (animated) "لازم تحفظ 3 استيكرات متحركة على الأقل قبل إضافة المجموعة." else "لازم تحفظ 3 استيكرات صور ثابتة على الأقل قبل إضافة المجموعة.", Toast.LENGTH_LONG).show()
             return
         }
-        if (count > 30) { status.text = "المجموعة فيها أكتر من 30 استيكر. احذف الزائد الأول."; return }
+        if (count > 30) { Toast.makeText(this, "المجموعة فيها أكتر من 30 استيكر. احذف الزائد الأول.", Toast.LENGTH_LONG).show(); return }
         val authority = if (animated) StickerContentProvider.AUTHORITY else StaticStickerContentProvider.AUTHORITY
         val packId = if (animated) StickerContentProvider.PACK_ID else StaticStickerContentProvider.PACK_ID
         val packName = if (animated) "Salah Animated Stickers" else "Salah Photo Stickers"
@@ -483,10 +482,10 @@ class MainActivity : ComponentActivity() {
             putExtra("sticker_pack_name", packName)
         }
         val targets = listOf("com.whatsapp", "com.whatsapp.w4b").filter { packageManager.getLaunchIntentForPackage(it) != null }
-        if (targets.isEmpty()) { status.text = "نزّل واتساب أو واتساب بيزنس الأول."; return }
+        if (targets.isEmpty()) { Toast.makeText(this, "نزّل واتساب أو واتساب بيزنس الأول.", Toast.LENGTH_LONG).show(); return }
         if (targets.size == 1) {
             try { intent.setPackage(targets.first()); startActivity(intent) }
-            catch (e: Exception) { status.text = "تعذر فتح واتساب: ${e.message}" }
+            catch (e: Exception) { Toast.makeText(this, "تعذر فتح واتساب: ${e.message}", Toast.LENGTH_LONG).show() }
         } else {
             AlertDialog.Builder(this).setTitle("اختار التطبيق")
                 .setItems(arrayOf("WhatsApp", "WhatsApp Business")) { _, which ->
