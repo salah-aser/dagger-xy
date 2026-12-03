@@ -250,6 +250,7 @@ class MainActivity : ComponentActivity() {
                         return
                     }
                     lastVideo = dest
+                    saveToLibrary(out, "Salah_Video_" + System.currentTimeMillis() + ".mp4")
                     out.delete()
                     status.text = "تم حفظ الفيديو بالصوت في Movies/SalahStickers."
                 } catch (e: Exception) { status.text = "تعذر حفظ الفيديو: ${e.message}" }
@@ -316,11 +317,11 @@ class MainActivity : ComponentActivity() {
                 val startMs = (startSec * 1000.0).toLong()
                 val endMs = (endSec * 1000.0).toLong()
                 if (endMs > videoDuration) throw IllegalArgumentException("وقت النهاية أكبر من مدة الفيديو.")
-                val options = SubjectSegmenterOptions.Builder()
-                    .enableForegroundConfidenceMask()
-                    .build()
-                segmenter = SubjectSegmentation.getClient(options)
-                Tasks.await(segmenter.getInitTask())
+                if (removeBackground) {
+                    val options = SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build()
+                    segmenter = SubjectSegmentation.getClient(options)
+                    Tasks.await(segmenter.getInitTask())
+                }
                 encoder = WebPAnimEncoder(
                     this, 512, 512,
                     WebPAnimEncoderOptions(
@@ -355,21 +356,22 @@ class MainActivity : ComponentActivity() {
                     val top = (512 - scaledHeight) / 2f
                     inputCanvas.drawBitmap(source, null, RectF(left, top, left + scaledWidth, top + scaledHeight), null)
                     source.recycle()
-                    val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(inputBitmap, 0)))
-                    val maskBuffer = (mask.foregroundConfidenceMask ?: throw IllegalStateException("تعذر الحصول على قناع إزالة الخلفية.")).duplicate()
-                    maskBuffer.rewind()
-                    val pixels = IntArray(512 * 512)
-                    inputBitmap.getPixels(pixels, 0, 512, 0, 0, 512, 512)
-                    for (i in pixels.indices) {
-                        val confidence = maskBuffer.get().coerceIn(0f, 1f)
-                        val old = pixels[i]
-                        val alpha = (android.graphics.Color.alpha(old) * confidence).toInt()
-                        pixels[i] = (old and 0x00FFFFFF) or (alpha shl 24)
-                    }
-                    val cutout = Bitmap.createBitmap(pixels, 512, 512, Bitmap.Config.ARGB_8888)
-                    encoder.addFrame(timeMs - startMs, cutout)
-                    inputBitmap.recycle()
-                    cutout.recycle()
+                    val frameBitmap = if (removeBackground) {
+                        val mask = Tasks.await(segmenter!!.process(InputImage.fromBitmap(inputBitmap, 0)))
+                        val maskBuffer = (mask.foregroundConfidenceMask ?: throw IllegalStateException("تعذر الحصول على قناع إزالة الخلفية.")).duplicate()
+                        maskBuffer.rewind()
+                        val pixels = IntArray(512 * 512)
+                        inputBitmap.getPixels(pixels, 0, 512, 0, 0, 512, 512)
+                        for (i in pixels.indices) {
+                            val confidence = maskBuffer.get().coerceIn(0f, 1f)
+                            val old = pixels[i]
+                            val alpha = (android.graphics.Color.alpha(old) * confidence).toInt()
+                            pixels[i] = (old and 0x00FFFFFF) or (alpha shl 24)
+                        }
+                        Bitmap.createBitmap(pixels, 512, 512, Bitmap.Config.ARGB_8888).also { inputBitmap.recycle() }
+                    } else inputBitmap
+                    encoder.addFrame(timeMs - startMs, frameBitmap)
+                    frameBitmap.recycle()
                     frameCount++
                     timeMs += 100L
                     runOnUiThread { status.text = "جاري تجهيز الستيكر… إطار $frameCount" }
@@ -394,6 +396,7 @@ class MainActivity : ComponentActivity() {
                     ?: throw IllegalStateException("تعذر حفظ ملف الستيكر.")
                 lastSticker = dest
                 lastAnimatedSticker = dest
+                saveToLibrary(temp, stickerName)
                 temp.delete()
                 runOnUiThread { status.text = "تم إنشاء ستيكر WebP متحرك وإزالة الخلفية وحفظه في Pictures/SalahStickers." }
             } catch (e: Exception) {
