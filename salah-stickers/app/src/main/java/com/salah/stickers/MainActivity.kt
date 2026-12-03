@@ -201,9 +201,26 @@ class MainActivity : ComponentActivity() {
             val top = (512 - h) / 2f
             canvas.drawBitmap(source, null, RectF(left, top, left + w, top + h), null)
             source.recycle()
+            val outputBitmap = if (removeBackground) {
+                val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build())
+                try {
+                    Tasks.await(segmenter.getInitTask())
+                    val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(bitmap, 0)))
+                    val buffer = (mask.foregroundConfidenceMask ?: throw IllegalStateException("تعذر إزالة الخلفية.")).duplicate()
+                    buffer.rewind()
+                    val pixels = IntArray(512 * 512)
+                    bitmap.getPixels(pixels, 0, 512, 0, 0, 512, 512)
+                    for (i in pixels.indices) {
+                        val alpha = (android.graphics.Color.alpha(pixels[i]) * buffer.get().coerceIn(0f, 1f)).toInt()
+                        pixels[i] = (pixels[i] and 0x00FFFFFF) or (alpha shl 24)
+                    }
+                    Bitmap.createBitmap(pixels, 512, 512, Bitmap.Config.ARGB_8888)
+                } finally { segmenter.close() }
+            } else bitmap
+            if (outputBitmap !== bitmap) bitmap.recycle()
             val temp = File(cacheDir, "salah_image_" + System.currentTimeMillis() + ".webp")
-            temp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.WEBP, 90, it) }
-            bitmap.recycle()
+            temp.outputStream().use { outputBitmap.compress(Bitmap.CompressFormat.WEBP, 90, it) }
+            outputBitmap.recycle()
             val name = "Salah_Image_Sticker_" + System.currentTimeMillis() + ".webp"
             saveToLibrary(temp, name)
             val values = ContentValues().apply {
@@ -216,7 +233,7 @@ class MainActivity : ComponentActivity() {
             contentResolver.openOutputStream(dest)?.use { out -> temp.inputStream().use { it.copyTo(out) } }
             lastSticker = dest
             temp.delete()
-            status.text = if (removeBackground) "تم تصدير الصورة. إزالة الخلفية للصور هتتوفر في تحديث قادم." else "تم إنشاء الاستيكر وحفظه في مكتبتك."
+            status.text = "تم إنشاء الاستيكر وحفظه في مكتبتك."
         } catch (e: Exception) { status.text = "فشل إنشاء الاستيكر: " + e.message }
     }
 
