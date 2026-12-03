@@ -5,6 +5,9 @@ import android.content.Intent
 import android.app.AlertDialog
 import androidx.core.content.FileProvider
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.os.Build
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
@@ -46,6 +49,8 @@ class MainActivity : ComponentActivity() {
     private var includeAudio = false
     private val videoPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selected = uri; selectedIsVideo = true; showOptions() } }
     private val imagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selected = uri; selectedIsVideo = false; showOptions() } }
+    private val webpImporter = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) importWebpFiles(uris) }
+    private val videoImporter = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) importVideoFiles(uris) }
 
 
     private val ink = android.graphics.Color.rgb(13, 15, 30)
@@ -166,6 +171,10 @@ class MainActivity : ComponentActivity() {
         r.addView(button("إضافة مجموعة الاستيكرات المتحركة ($animatedCount)", cyan) { addStickerPackToWhatsApp(true) }, LinearLayout.LayoutParams(-1, dp(58)))
         gap(r, 8)
         r.addView(button("إضافة مجموعة الصور الثابتة ($staticCount)", purple) { addStickerPackToWhatsApp(false) }, LinearLayout.LayoutParams(-1, dp(58)))
+        gap(r, 8)
+        r.addView(button("استيراد استيكرات WebP القديمة من المعرض", panel) { webpImporter.launch(arrayOf("image/webp")) }, LinearLayout.LayoutParams(-1, dp(54)))
+        gap(r, 8)
+        r.addView(button("استيراد فيديوهات MP4 القديمة", panel) { videoImporter.launch(arrayOf("video/mp4")) }, LinearLayout.LayoutParams(-1, dp(54)))
         gap(r, 16)
         if (files.isEmpty()) {
             r.addView(label("مكتبتك لسه فاضية", 20f, -1, true))
@@ -199,6 +208,62 @@ class MainActivity : ComponentActivity() {
         try { val dir = File(filesDir, "library").apply { mkdirs() }; source.inputStream().use { input -> File(dir,name).outputStream().use { input.copyTo(it) } } } catch (_: Exception) {}
     }
 
+
+    private fun importWebpFiles(uris: List<Uri>) {
+        if (Build.VERSION.SDK_INT < 28) {
+            Toast.makeText(this, "استيراد WebP المتحرك يحتاج Android 9 أو أحدث.", Toast.LENGTH_LONG).show()
+            return
+        }
+        var imported = 0
+        var rejected = 0
+        uris.forEach { uri ->
+            try {
+                val temp = File(cacheDir, "import_${System.currentTimeMillis()}_${imported}.webp")
+                contentResolver.openInputStream(uri)?.use { input -> temp.outputStream().use { input.copyTo(it) } }
+                    ?: throw IllegalStateException("تعذر قراءة الملف")
+                val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(contentResolver, uri))
+                val animated = drawable is AnimatedImageDrawable
+                val maxSize = if (animated) 500 * 1024L else 100 * 1024L
+                if (drawable.intrinsicWidth != 512 || drawable.intrinsicHeight != 512 || temp.length() > maxSize) {
+                    temp.delete()
+                    rejected++
+                    return@forEach
+                }
+                if (drawable is AnimatedImageDrawable) drawable.stop()
+                val targetDir = File(filesDir, if (animated) "wa_stickers" else "static_stickers").apply { mkdirs() }
+                val existing = targetDir.listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
+                if (existing >= 30) {
+                    temp.delete()
+                    rejected++
+                    return@forEach
+                }
+                val name = "Salah_Imported_${if (animated) "Animated" else "Static"}_${System.currentTimeMillis()}_${imported}.webp"
+                File(targetDir, name).outputStream().use { out -> temp.inputStream().use { it.copyTo(out) } }
+                saveToLibrary(temp, name)
+                temp.delete()
+                imported++
+            } catch (_: Exception) { rejected++ }
+        }
+        contentResolver.notifyChange(Uri.parse("content://${StickerContentProvider.AUTHORITY}/metadata"), null)
+        contentResolver.notifyChange(Uri.parse("content://${StaticStickerContentProvider.AUTHORITY}/metadata"), null)
+        Toast.makeText(this, "تم استيراد $imported ملف، وتعذر استيراد $rejected. افتح المكتبة مرة أخرى.", Toast.LENGTH_LONG).show()
+        showLibrary()
+    }
+
+    private fun importVideoFiles(uris: List<Uri>) {
+        var imported = 0
+        uris.forEach { uri ->
+            try {
+                val name = "Salah_Imported_Video_${System.currentTimeMillis()}_$imported.mp4"
+                val target = File(filesDir, "library").apply { mkdirs() }.resolve(name)
+                contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
+                    ?: throw IllegalStateException("تعذر قراءة الفيديو")
+                imported++
+            } catch (_: Exception) { }
+        }
+        Toast.makeText(this, "تم استيراد $imported فيديو إلى مكتبتك.", Toast.LENGTH_LONG).show()
+        showLibrary()
+    }
 
     private fun exportImageSticker() {
         val uri = selected ?: run { status.text = "اختار صورة الأول."; return }
