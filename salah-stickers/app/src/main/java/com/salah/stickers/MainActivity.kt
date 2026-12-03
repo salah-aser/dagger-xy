@@ -90,8 +90,18 @@ class MainActivity : ComponentActivity() {
                         put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/SalahStickers")
                     }
                     val dest = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                    if (dest != null) contentResolver.openOutputStream(dest)?.use { out.inputStream().use { input -> input.copyTo(out) } }
+                    if (dest == null) {
+                        status.text = "تعذر إنشاء ملف الحفظ."
+                        return
+                    }
+                    contentResolver.openOutputStream(dest)?.use { output ->
+                        out.inputStream().use { input -> input.copyTo(output) }
+                    } ?: run {
+                        status.text = "تعذر فتح ملف الحفظ."
+                        return
+                    }
                     lastVideo = dest
+                    out.delete()
                     status.text = "تم حفظ الفيديو بالصوت في Movies/SalahStickers."
                 } catch (e: Exception) { status.text = "تعذر حفظ الفيديو: ${e.message}" }
             }
@@ -118,9 +128,17 @@ class MainActivity : ComponentActivity() {
                 put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SalahStickers")
             }
             val dest = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            if (dest != null) contentResolver.openOutputStream(dest)?.use { bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 90, it) }
+            if (dest == null) {
+                bitmap.recycle()
+                status.text = "تعذر إنشاء ملف الستيكر."
+                return
+            }
+            val saved = contentResolver.openOutputStream(dest)?.use {
+                bitmap.compress(Bitmap.CompressFormat.WEBP, 90, it)
+            } ?: false
             bitmap.recycle()
-            status.text = "تم حفظ لقطة WebP في Pictures/SalahStickers. دي صورة ثابتة."
+            status.text = if (saved) "تم حفظ صورة WebP في Pictures/SalahStickers. دي صورة ثابتة وليست متحركة."
+                else "تعذر حفظ صورة الستيكر."
         } catch (e: Exception) { status.text = "تعذر استخراج اللقطة: ${e.message}" }
     }
 
