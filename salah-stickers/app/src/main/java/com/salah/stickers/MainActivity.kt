@@ -288,39 +288,6 @@ class MainActivity : ComponentActivity() {
         transformer.start(edited, out.absolutePath)
     }
 
-    private var lastVideo: Uri? = null
-    private var lastSticker: Uri? = null
-    private var lastAnimatedSticker: Uri? = null
-    private fun exportStickerFrame() {
-        val uri = selected ?: run { status.text = "اختار فيديو الأول."; return }
-        try {
-            val retriever = MediaMetadataRetriever()
-            retriever.setDataSource(this, uri)
-            val seconds = (startInput.text.toString().toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-            val bitmap = retriever.getFrameAtTime((seconds * 1_000_000.0).toLong(), MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            retriever.release()
-            if (bitmap == null) { status.text = "مش قادر أقرأ اللقطة دي."; return }
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, "Salah_Sticker_${System.currentTimeMillis()}.webp")
-                put(MediaStore.Images.Media.MIME_TYPE, "image/webp")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SalahStickers")
-            }
-            val dest = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            if (dest == null) {
-                bitmap.recycle()
-                status.text = "تعذر إنشاء ملف الستيكر."
-                return
-            }
-            val saved = contentResolver.openOutputStream(dest)?.use {
-                bitmap.compress(Bitmap.CompressFormat.WEBP, 90, it)
-            } ?: false
-            bitmap.recycle()
-            if (saved) lastSticker = dest
-            status.text = if (saved) "تم حفظ صورة WebP في Pictures/SalahStickers. دي صورة ثابتة وليست متحركة."
-                else "تعذر حفظ صورة الستيكر."
-        } catch (e: Exception) { status.text = "تعذر استخراج اللقطة: ${e.message}" }
-    }
-
     private fun exportAnimatedSticker(onComplete: (() -> Unit)? = null) {
         val uri = selected ?: run { status.text = "اختار فيديو الأول."; return }
         val startSec = (startInput.text.toString().toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
@@ -468,13 +435,4 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun shareLastSticker() {
-        val uri = lastAnimatedSticker ?: lastSticker ?: run { status.text = "استخرج ستيكر الأول."; return }
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/webp"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        startActivity(Intent.createChooser(intent, "مشاركة صورة الستيكر"))
-    }
 }
