@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
         root.addView(Button(this).apply { text = "إنشاء ستيكر متحرك وإزالة الخلفية"; setOnClickListener { exportAnimatedSticker() } })
         root.addView(Button(this).apply { text = "مشاركة آخر فيديو"; setOnClickListener { shareLastVideo() } })
         root.addView(Button(this).apply { text = "مشاركة آخر صورة ستيكر"; setOnClickListener { shareLastSticker() } })
+        root.addView(Button(this).apply { text = "إضافة مجموعة الستيكرات إلى واتساب"; setOnClickListener { addStickerPackToWhatsApp() } })
         status = text("اختار فيديو للبدء.", 14f, 0xFFBDB6D8.toInt())
         root.addView(status)
         root.addView(text("تنبيه: واتساب لا يدعم الصوت داخل ملصقاته. الصوت يُحفظ في مقطع فيديو منفصل. لقطة WebP هنا صورة ثابتة وليست حزمة ملصقات متحركة.", 12f, 0xFFFFD18B.toInt()))
@@ -195,6 +196,7 @@ class MainActivity : ComponentActivity() {
                     WebPConfig(
                         lossless = WebPConfig.COMPRESSION_LOSSY,
                         quality = 68f,
+                        targetSize = 450000,
                         alphaQuality = 100,
                         method = 6,
                         lowMemory = true,
@@ -250,8 +252,13 @@ class MainActivity : ComponentActivity() {
                 encoder.assemble(endMs - startMs, Uri.fromFile(temp))
                 encoder.release()
                 encoder = null
+                if (temp.length() > 500_000L) throw IllegalStateException("حجم الستيكر أكبر من الحد المسموح لواتساب. جرّب مقطعًا أقصر أو أقل حركة.")
+                val stickerName = "Salah_Animated_Sticker_${System.currentTimeMillis()}.webp"
+                val packDir = File(filesDir, "wa_stickers").apply { mkdirs() }
+                File(packDir, stickerName).outputStream().use { output -> temp.inputStream().use { it.copyTo(output) } }
+                contentResolver.notifyChange(Uri.parse("content://${StickerContentProvider.AUTHORITY}/metadata"), null)
                 val values = ContentValues().apply {
-                    put(MediaStore.Images.Media.DISPLAY_NAME, "Salah_Animated_Sticker_${System.currentTimeMillis()}.webp")
+                    put(MediaStore.Images.Media.DISPLAY_NAME, stickerName)
                     put(MediaStore.Images.Media.MIME_TYPE, "image/webp")
                     put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SalahStickers")
                 }
@@ -278,6 +285,25 @@ class MainActivity : ComponentActivity() {
         val uri = lastVideo ?: run { status.text = "صدّر مقطع فيديو الأول."; return }
         val intent = Intent(Intent.ACTION_SEND).apply { type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         startActivity(Intent.createChooser(intent, "مشاركة الفيديو"))
+    }
+
+    private fun addStickerPackToWhatsApp() {
+        val packDir = File(filesDir, "wa_stickers")
+        val count = packDir.listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
+        if (count < 3) {
+            status.text = "اعمل 3 ستيكرات متحركة على الأقل الأول، وبعدها أضف المجموعة لواتساب."
+            return
+        }
+        try {
+            val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
+                putExtra("sticker_pack_id", StickerContentProvider.PACK_ID)
+                putExtra("sticker_pack_authority", StickerContentProvider.AUTHORITY)
+                putExtra("sticker_pack_name", "Salah Stickers")
+            }
+            startActivity(Intent.createChooser(intent, "إضافة مجموعة الستيكرات إلى واتساب"))
+        } catch (e: Exception) {
+            status.text = "مش قادر أفتح واتساب لإضافة المجموعة: ${e.message}"
+        }
     }
 
     private fun shareLastSticker() {
