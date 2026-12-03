@@ -172,7 +172,11 @@ class MainActivity : ComponentActivity() {
             val item = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = card(panel); setPadding(dp(12),dp(8),dp(12),dp(8)) }
             item.addView(label(file.name, 12f, -1), LinearLayout.LayoutParams(0,-2,1f))
             item.addView(button("مشاركة", purple) {
-                val mime = if (file.extension.equals("mp4", true)) "video/mp4" else "image/webp"
+                if (file.extension.equals("webp", true)) {
+                    addStickerPackToWhatsApp()
+                    return@button
+                }
+                val mime = "video/mp4"
                 val collection = if (mime == "video/mp4") MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
                 val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME,file.name); put(MediaStore.MediaColumns.MIME_TYPE,mime); put(MediaStore.MediaColumns.RELATIVE_PATH,if (mime=="video/mp4") "Movies/SalahStickers" else "Pictures/SalahStickers") }
                 val u = contentResolver.insert(collection,values)
@@ -320,7 +324,7 @@ class MainActivity : ComponentActivity() {
         if (endSec <= startSec) { status.text = "وقت النهاية لازم يكون بعد البداية."; return }
         if (endSec - startSec > 5.0) { status.text = "الستيكر المتحرك محدود بخمس ثوانٍ في النسخة دي. قلل المدة."; return }
         val savedCount = File(filesDir, "wa_stickers").listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
-        if (savedCount >= 30) { status.text = "مجموعة واتساب وصلت للحد الأقصى: 30 ستيكر."; return }
+        if (savedCount >= 10) { status.text = "مجموعة الاستيكرات المتحركة وصلت للحد الأقصى: 10 استيكرات."; return }
 
         status.text = "جاري استخراج الإطارات وإزالة الخلفية…"
         Thread {
@@ -438,7 +442,7 @@ class MainActivity : ComponentActivity() {
         val packDir = File(filesDir, "wa_stickers")
         val count = packDir.listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
         if (count < 3) {
-            status.text = "اعمل 3 ستيكرات متحركة على الأقل الأول، وبعدها أضف المجموعة لواتساب."
+            status.text = "صدّر 3 استيكرات متحركة على الأقل لإضافتها إلى واتساب. الحد الأقصى للمجموعة 10 استيكرات."
             return
         }
         try {
