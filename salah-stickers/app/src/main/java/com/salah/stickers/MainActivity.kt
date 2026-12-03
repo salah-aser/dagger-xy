@@ -267,6 +267,8 @@ class MainActivity : ComponentActivity() {
 
     private fun exportImageSticker() {
         val uri = selected ?: run { status.text = "اختار صورة الأول."; return }
+        val currentStaticCount = File(filesDir, "static_stickers").listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
+        if (currentStaticCount >= 30) { status.text = "مجموعة الصور الثابتة وصلت للحد الأقصى: 30 استيكرًا."; return }
         Thread {
             try {
                 val source = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
