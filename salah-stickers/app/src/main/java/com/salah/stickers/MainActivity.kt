@@ -88,8 +88,8 @@ class MainActivity : ComponentActivity() {
 
     private fun exportClip() {
         val uri = selected ?: run { status.text = "اختار فيديو الأول."; return }
-        val start = (startInput.text.toString().toLongOrNull() ?: 0L).coerceAtLeast(0L) * 1000
-        val end = (endInput.text.toString().toLongOrNull() ?: 5L) * 1000
+        val start = ((startInput.text.toString().toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) * 1000.0).toLong()
+        val end = ((endInput.text.toString().toDoubleOrNull() ?: 5.0).coerceAtLeast(0.0) * 1000.0).toLong()
         if (end <= start) { status.text = "وقت النهاية لازم يكون بعد البداية."; return }
         status.text = "جاري تصدير الفيديو بالصوت…"
         val out = File(cacheDir, "salah_clip_${System.currentTimeMillis()}.mp4")
@@ -135,8 +135,8 @@ class MainActivity : ComponentActivity() {
         try {
             val retriever = MediaMetadataRetriever()
             retriever.setDataSource(this, uri)
-            val seconds = (startInput.text.toString().toLongOrNull() ?: 0L).coerceAtLeast(0L)
-            val bitmap = retriever.getFrameAtTime(seconds * 1_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            val seconds = (startInput.text.toString().toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+            val bitmap = retriever.getFrameAtTime((seconds * 1_000_000.0).toLong(), MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
             retriever.release()
             if (bitmap == null) { status.text = "مش قادر أقرأ اللقطة دي."; return }
             val values = ContentValues().apply {
@@ -162,10 +162,10 @@ class MainActivity : ComponentActivity() {
 
     private fun exportAnimatedSticker() {
         val uri = selected ?: run { status.text = "اختار فيديو الأول."; return }
-        val startSec = (startInput.text.toString().toLongOrNull() ?: 0L).coerceAtLeast(0L)
-        val endSec = endInput.text.toString().toLongOrNull() ?: 5L
+        val startSec = (startInput.text.toString().toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+        val endSec = (endInput.text.toString().toDoubleOrNull() ?: 5.0).coerceAtLeast(0.0)
         if (endSec <= startSec) { status.text = "وقت النهاية لازم يكون بعد البداية."; return }
-        if (endSec - startSec > 5L) { status.text = "الستيكر المتحرك محدود بخمس ثوانٍ في النسخة دي. قلل المدة."; return }
+        if (endSec - startSec > 5.0) { status.text = "الستيكر المتحرك محدود بخمس ثوانٍ في النسخة دي. قلل المدة."; return }
 
         status.text = "جاري استخراج الإطارات وإزالة الخلفية…"
         Thread {
@@ -177,8 +177,8 @@ class MainActivity : ComponentActivity() {
                 retriever = MediaMetadataRetriever()
                 retriever.setDataSource(this, uri)
                 val videoDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                val startMs = startSec * 1000L
-                val endMs = endSec * 1000L
+                val startMs = (startSec * 1000.0).toLong()
+                val endMs = (endSec * 1000.0).toLong()
                 if (endMs > videoDuration) throw IllegalArgumentException("وقت النهاية أكبر من مدة الفيديو.")
                 val options = SubjectSegmenterOptions.Builder()
                     .enableForegroundConfidenceMask()
