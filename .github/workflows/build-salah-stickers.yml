@@ -6,7 +6,7 @@ on:
       - '.github/workflows/build-salah-stickers.yml'
   workflow_dispatch:
 concurrency:
-  group: salah-stickers-apk-v12
+  group: salah-stickers-apk-v13
   cancel-in-progress: true
 permissions:
   contents: read
@@ -14,6 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -29,7 +30,7 @@ jobs:
           base64 --decode salah-stickers/debug-keystore.b64 > "$HOME/.android/debug.keystore"
           chmod 600 "$HOME/.android/debug.keystore"
       - name: Build debug APK
-        run: gradle -p salah-stickers assembleDebug
+        run: gradle --no-daemon --console=plain --stacktrace -p salah-stickers assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
