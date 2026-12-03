@@ -69,7 +69,7 @@ class StickerContentProvider : ContentProvider() {
                 COL_IOS_LINK, COL_EMAIL, COL_WEBSITE, COL_PRIVACY, COL_LICENSE,
                 COL_VERSION, COL_AVOID_CACHE, COL_ANIMATED
             )).apply {
-                addRow(arrayOf(PACK_ID, "Salah Stickers", "Salah", "tray.png", "", "", "", "", "", "", "1", 0, 1))
+                addRow(arrayOf(PACK_ID, "Salah Stickers", "Salah", "tray.png", "", "", "", "", "", "", (stickerDir.listFiles()?.filter { it.isFile && it.extension.equals("webp", true) }?.maxOfOrNull { it.lastModified() }?.toString() ?: "1"), 0, 1))
             }
             STICKERS -> MatrixCursor(arrayOf(COL_FILE, COL_EMOJI, COL_ACCESSIBILITY)).apply {
                 stickerDir.listFiles()?.filter { it.isFile && it.extension.equals("webp", true) }?.sortedBy { it.name }?.forEach {
