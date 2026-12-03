@@ -184,6 +184,7 @@ class MainActivity : ComponentActivity() {
                     .enableForegroundConfidenceMask()
                     .build()
                 segmenter = SubjectSegmentation.getClient(options)
+                Tasks.await(segmenter.getInitTask())
                 encoder = WebPAnimEncoder(
                     this, 512, 512,
                     WebPAnimEncoderOptions(
@@ -208,32 +209,31 @@ class MainActivity : ComponentActivity() {
                 while (timeMs < endMs) {
                     val source = retriever.getFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)
                         ?: throw IllegalStateException("تعذر قراءة إطار من الفيديو.")
+                    val inputBitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+                    val inputCanvas = Canvas(inputBitmap)
+                    inputCanvas.drawColor(android.graphics.Color.BLACK)
                     val ratio = minOf(512f / source.width, 512f / source.height)
                     val scaledWidth = (source.width * ratio).toInt().coerceAtLeast(1)
                     val scaledHeight = (source.height * ratio).toInt().coerceAtLeast(1)
-                    val small = Bitmap.createScaledBitmap(source, scaledWidth, scaledHeight, true)
+                    val left = (512 - scaledWidth) / 2f
+                    val top = (512 - scaledHeight) / 2f
+                    inputCanvas.drawBitmap(source, null, RectF(left, top, left + scaledWidth, top + scaledHeight), null)
                     source.recycle()
-                    val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(small, 0)))
+                    val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(inputBitmap, 0)))
                     val maskBuffer = mask.foregroundConfidenceMask.duplicate()
                     maskBuffer.rewind()
-                    val pixels = IntArray(small.width * small.height)
-                    small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
+                    val pixels = IntArray(512 * 512)
+                    inputBitmap.getPixels(pixels, 0, 512, 0, 0, 512, 512)
                     for (i in pixels.indices) {
                         val confidence = maskBuffer.get().coerceIn(0f, 1f)
                         val old = pixels[i]
                         val alpha = (android.graphics.Color.alpha(old) * confidence).toInt()
                         pixels[i] = (old and 0x00FFFFFF) or (alpha shl 24)
                     }
-                    val cutout = Bitmap.createBitmap(pixels, small.width, small.height, Bitmap.Config.ARGB_8888)
-                    val canvasBitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
-                    val canvas = Canvas(canvasBitmap)
-                    val left = (512 - small.width) / 2f
-                    val top = (512 - small.height) / 2f
-                    canvas.drawBitmap(cutout, null, RectF(left, top, left + small.width, top + small.height), null)
-                    encoder.addFrame(timeMs - startMs, canvasBitmap)
-                    small.recycle()
+                    val cutout = Bitmap.createBitmap(pixels, 512, 512, Bitmap.Config.ARGB_8888)
+                    encoder.addFrame(timeMs - startMs, cutout)
+                    inputBitmap.recycle()
                     cutout.recycle()
-                    canvasBitmap.recycle()
                     frameCount++
                     timeMs += 100L
                     runOnUiThread { status.text = "جاري تجهيز الستيكر… إطار $frameCount" }
