@@ -436,7 +436,13 @@ class MainActivity : ComponentActivity() {
                 encoder.assemble(endMs - startMs, Uri.fromFile(temp))
                 encoder.release()
                 encoder = null
-                if (temp.length() > 500_000L) throw IllegalStateException("حجم الستيكر أكبر من الحد المسموح لواتساب. جرّب مقطعًا أقصر أو أقل حركة.")
+                if (temp.length() > 500 * 1024L) throw IllegalStateException("حجم الستيكر أكبر من 500 كيلوبايت المسموح لواتساب. جرّب مقطعًا أقصر أو أقل حركة.")
+                if (Build.VERSION.SDK_INT >= 28) {
+                    val checkDrawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(temp))
+                    if (checkDrawable !is AnimatedImageDrawable) throw IllegalStateException("الملف الناتج مش WebP متحرك فعليًا؛ أوقفت حفظه بدل ما يتحفظ كصورة ثابتة.")
+                    if (checkDrawable.intrinsicWidth != 512 || checkDrawable.intrinsicHeight != 512) throw IllegalStateException("أبعاد الاستيكر الناتج غير مطابقة لمقاس 512 في 512.")
+                    checkDrawable.stop()
+                }
                 val stickerName = "Salah_Animated_Sticker_${System.currentTimeMillis()}.webp"
                 val packDir = File(filesDir, "wa_stickers").apply { mkdirs() }
                 File(packDir, stickerName).outputStream().use { output -> temp.inputStream().use { it.copyTo(output) } }
