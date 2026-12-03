@@ -153,9 +153,10 @@ class MainActivity : ComponentActivity() {
             if (selectedIsVideo) { exportAnimatedSticker(); if (includeAudio) exportClip() } else exportImageSticker()
         }, LinearLayout.LayoutParams(-1, dp(62)))
         gap(r, 10)
-        r.addView(button("إرسال / إضافة إلى واتساب", cyan) {
-            val count = File(filesDir, "wa_stickers").listFiles()?.count { it.extension.equals("webp", true) } ?: 0
-            if (count >= 3) addStickerPackToWhatsApp() else shareLastSticker()
+        r.addView(button("إضافة مجموعة الاستيكرات إلى واتساب", cyan) {
+            val count = File(filesDir, "wa_stickers").listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
+            if (count >= 3) addStickerPackToWhatsApp()
+            else status.text = "لازم تصدّر 3 استيكرات متحركة على الأقل. واتساب لا يضيف استيكرًا منفردًا بهذه الطريقة، ومشاركة الملف كصورة لن تجعله استيكرًا."
         }, LinearLayout.LayoutParams(-1, dp(58)))
         show(r)
     }
