@@ -222,7 +222,7 @@ class MainActivity : ComponentActivity() {
                     inputCanvas.drawBitmap(source, null, RectF(left, top, left + scaledWidth, top + scaledHeight), null)
                     source.recycle()
                     val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(inputBitmap, 0)))
-                    val maskBuffer = mask.foregroundConfidenceMask.duplicate()
+                    val maskBuffer = (mask.foregroundConfidenceMask ?: throw IllegalStateException("تعذر الحصول على قناع إزالة الخلفية.")).duplicate()
                     maskBuffer.rewind()
                     val pixels = IntArray(512 * 512)
                     inputBitmap.getPixels(pixels, 0, 512, 0, 0, 512, 512)
