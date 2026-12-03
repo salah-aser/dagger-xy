@@ -22,14 +22,13 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.common.MediaItem.ClippingConfiguration
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.ByteOrder
 import android.graphics.Canvas
 import android.graphics.RectF
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.segmentation.Segmentation
-import com.google.mlkit.vision.segmentation.Segmenter
-import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmenter
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import com.aureusapps.android.webpandroid.encoder.WebPAnimEncoder
 import com.aureusapps.android.webpandroid.encoder.WebPAnimEncoderOptions
 import com.aureusapps.android.webpandroid.encoder.WebPMuxAnimParams
@@ -171,7 +170,7 @@ class MainActivity : ComponentActivity() {
         status.text = "جاري استخراج الإطارات وإزالة الخلفية…"
         Thread {
             var retriever: MediaMetadataRetriever? = null
-            var segmenter: Segmenter? = null
+            var segmenter: SubjectSegmenter? = null
             var encoder: WebPAnimEncoder? = null
             val temp = File(cacheDir, "salah_animated_${System.currentTimeMillis()}.webp")
             try {
@@ -181,10 +180,10 @@ class MainActivity : ComponentActivity() {
                 val startMs = startSec * 1000L
                 val endMs = endSec * 1000L
                 if (endMs > videoDuration) throw IllegalArgumentException("وقت النهاية أكبر من مدة الفيديو.")
-                val options = SelfieSegmenterOptions.Builder()
-                    .setDetectorMode(SelfieSegmenterOptions.STREAM_MODE)
+                val options = SubjectSegmenterOptions.Builder()
+                    .enableForegroundConfidenceMask()
                     .build()
-                segmenter = Segmentation.getClient(options)
+                segmenter = SubjectSegmentation.getClient(options)
                 encoder = WebPAnimEncoder(
                     this, 512, 512,
                     WebPAnimEncoderOptions(
@@ -215,24 +214,15 @@ class MainActivity : ComponentActivity() {
                     val small = Bitmap.createScaledBitmap(source, scaledWidth, scaledHeight, true)
                     source.recycle()
                     val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(small, 0)))
-                    val maskBuffer = mask.buffer.duplicate().order(ByteOrder.nativeOrder())
-                    val mw = mask.width
-                    val mh = mask.height
-                    val maskValues = FloatArray(mw * mh)
+                    val maskBuffer = mask.foregroundConfidenceMask.duplicate()
                     maskBuffer.rewind()
-                    for (i in maskValues.indices) maskValues[i] = maskBuffer.float
                     val pixels = IntArray(small.width * small.height)
                     small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
-                    for (y in 0 until small.height) {
-                        val my = (y * mh / small.height).coerceIn(0, mh - 1)
-                        for (x in 0 until small.width) {
-                            val mx = (x * mw / small.width).coerceIn(0, mw - 1)
-                            val confidence = maskValues[my * mw + mx].coerceIn(0f, 1f)
-                            val index = y * small.width + x
-                            val old = pixels[index]
-                            val alpha = (android.graphics.Color.alpha(old) * confidence).toInt()
-                            pixels[index] = (old and 0x00FFFFFF) or (alpha shl 24)
-                        }
+                    for (i in pixels.indices) {
+                        val confidence = maskBuffer.get().coerceIn(0f, 1f)
+                        val old = pixels[i]
+                        val alpha = (android.graphics.Color.alpha(old) * confidence).toInt()
+                        pixels[i] = (old and 0x00FFFFFF) or (alpha shl 24)
                     }
                     val cutout = Bitmap.createBitmap(pixels, small.width, small.height, Bitmap.Config.ARGB_8888)
                     val canvasBitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
