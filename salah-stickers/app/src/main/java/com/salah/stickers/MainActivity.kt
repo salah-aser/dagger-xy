@@ -451,7 +451,7 @@ class MainActivity : ComponentActivity() {
                 putExtra("sticker_pack_authority", StickerContentProvider.AUTHORITY)
                 putExtra("sticker_pack_name", "Salah Stickers")
             }
-            startActivity(Intent.createChooser(intent, "إضافة مجموعة الستيكرات إلى واتساب"))
+            startActivity(intent)
         } catch (e: Exception) {
             status.text = "مش قادر أفتح واتساب لإضافة المجموعة: ${e.message}"
         }
