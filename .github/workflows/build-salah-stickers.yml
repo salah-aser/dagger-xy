@@ -23,6 +23,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Restore stable development signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          base64 --decode salah-stickers/debug-keystore.b64 > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
       - name: Build debug APK
         run: gradle -p salah-stickers assembleDebug
       - name: Upload APK
