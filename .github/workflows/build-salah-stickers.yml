@@ -5,6 +5,9 @@ on:
       - 'salah-stickers/**'
       - '.github/workflows/build-salah-stickers.yml'
   workflow_dispatch:
+concurrency:
+  group: salah-stickers-apk
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
