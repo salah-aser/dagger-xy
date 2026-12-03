@@ -265,7 +265,7 @@ class MainActivity : ComponentActivity() {
         val start = ((startInput.text.toString().toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) * 1000.0).toLong()
         val end = ((endInput.text.toString().toDoubleOrNull() ?: 5.0).coerceAtLeast(0.0) * 1000.0).toLong()
         if (end <= start) { status.text = "وقت النهاية لازم يكون بعد البداية."; return }
-        status.text = "جاري تصدير الفيديو بالصوت…"
+        status.text = "جاري حفظ نسخة الفيديو الأصلية بالصوت داخل المكتبة…"
         val out = File(cacheDir, "salah_clip_${System.currentTimeMillis()}.mp4")
         val clipping = ClippingConfiguration.Builder().setStartPositionMs(start).setEndPositionMs(end).build()
         val item = MediaItem.Builder().setUri(uri).setClippingConfiguration(clipping).build()
@@ -273,30 +273,16 @@ class MainActivity : ComponentActivity() {
         val transformer = Transformer.Builder(this).addListener(object : Transformer.Listener {
             override fun onCompleted(composition: Composition, result: ExportResult) {
                 try {
-                    val values = ContentValues().apply {
-                        put(MediaStore.Video.Media.DISPLAY_NAME, "Salah_Sticker_Clip_${System.currentTimeMillis()}.mp4")
-                        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                        put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/SalahStickers")
-                    }
-                    val dest = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                    if (dest == null) {
-                        status.text = "تعذر إنشاء ملف الحفظ."
-                        return
-                    }
-                    contentResolver.openOutputStream(dest)?.use { output ->
-                        out.inputStream().use { input -> input.copyTo(output) }
-                    } ?: run {
-                        status.text = "تعذر فتح ملف الحفظ."
-                        return
-                    }
-                    lastVideo = dest
-                    saveToLibrary(out, "Salah_Video_" + System.currentTimeMillis() + ".mp4")
+                    saveToLibrary(out, "Salah_Video_${System.currentTimeMillis()}.mp4")
                     out.delete()
-                    status.text = "تم حفظ الفيديو بالصوت في Movies/SalahStickers."
-                } catch (e: Exception) { status.text = "تعذر حفظ الفيديو: ${e.message}" }
+                    runOnUiThread { status.text = "تم حفظ الفيديو الأصلي بالصوت داخل مكتبة التطبيق فقط." }
+                } catch (e: Exception) {
+                    runOnUiThread { status.text = "تعذر حفظ الفيديو: ${e.message}" }
+                }
             }
             override fun onError(composition: Composition, result: ExportResult, exception: ExportException) {
-                status.text = "فشل التصدير: ${exception.message}"
+                out.delete()
+                runOnUiThread { status.text = "فشل تصدير الفيديو بالصوت: ${exception.message}" }
             }
         }).build()
         transformer.start(edited, out.absolutePath)
