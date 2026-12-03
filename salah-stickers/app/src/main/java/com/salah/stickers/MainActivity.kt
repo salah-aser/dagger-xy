@@ -166,6 +166,8 @@ class MainActivity : ComponentActivity() {
         val endSec = (endInput.text.toString().toDoubleOrNull() ?: 5.0).coerceAtLeast(0.0)
         if (endSec <= startSec) { status.text = "وقت النهاية لازم يكون بعد البداية."; return }
         if (endSec - startSec > 5.0) { status.text = "الستيكر المتحرك محدود بخمس ثوانٍ في النسخة دي. قلل المدة."; return }
+        val savedCount = File(filesDir, "wa_stickers").listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
+        if (savedCount >= 30) { status.text = "مجموعة واتساب وصلت للحد الأقصى: 30 ستيكر."; return }
 
         status.text = "جاري استخراج الإطارات وإزالة الخلفية…"
         Thread {
