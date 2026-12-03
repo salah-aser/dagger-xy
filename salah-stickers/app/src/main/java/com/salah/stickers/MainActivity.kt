@@ -206,53 +206,58 @@ class MainActivity : ComponentActivity() {
 
     private fun exportImageSticker() {
         val uri = selected ?: run { status.text = "اختار صورة الأول."; return }
-        try {
-            val source = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
-                ?: throw IllegalStateException("مش قادر أفتح الصورة.")
-            val scale = minOf(512f / source.width, 512f / source.height)
-            val w = (source.width * scale).toInt().coerceAtLeast(1)
-            val h = (source.height * scale).toInt().coerceAtLeast(1)
-            val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            canvas.drawColor(android.graphics.Color.TRANSPARENT)
-            val left = (512 - w) / 2f
-            val top = (512 - h) / 2f
-            canvas.drawBitmap(source, null, RectF(left, top, left + w, top + h), null)
-            source.recycle()
-            val outputBitmap = if (removeBackground) {
-                val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build())
-                try {
-                    Tasks.await(segmenter.getInitTask())
-                    val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(bitmap, 0)))
-                    val buffer = (mask.foregroundConfidenceMask ?: throw IllegalStateException("تعذر إزالة الخلفية.")).duplicate()
-                    buffer.rewind()
-                    val pixels = IntArray(512 * 512)
-                    bitmap.getPixels(pixels, 0, 512, 0, 0, 512, 512)
-                    for (i in pixels.indices) {
-                        val alpha = (android.graphics.Color.alpha(pixels[i]) * buffer.get().coerceIn(0f, 1f)).toInt()
-                        pixels[i] = (pixels[i] and 0x00FFFFFF) or (alpha shl 24)
-                    }
-                    Bitmap.createBitmap(pixels, 512, 512, Bitmap.Config.ARGB_8888)
-                } finally { segmenter.close() }
-            } else bitmap
-            if (outputBitmap !== bitmap) bitmap.recycle()
-            val temp = File(cacheDir, "salah_image_" + System.currentTimeMillis() + ".webp")
-            temp.outputStream().use { outputBitmap.compress(Bitmap.CompressFormat.WEBP, 90, it) }
-            outputBitmap.recycle()
-            val name = "Salah_Image_Sticker_" + System.currentTimeMillis() + ".webp"
-            saveToLibrary(temp, name)
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, name)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/webp")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SalahStickers")
+        Thread {
+            try {
+                val source = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+                    ?: throw IllegalStateException("مش قادر أفتح الصورة.")
+                val scale = minOf(512f / source.width, 512f / source.height)
+                val w = (source.width * scale).toInt().coerceAtLeast(1)
+                val h = (source.height * scale).toInt().coerceAtLeast(1)
+                val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                canvas.drawColor(android.graphics.Color.TRANSPARENT)
+                val left = (512 - w) / 2f
+                val top = (512 - h) / 2f
+                canvas.drawBitmap(source, null, RectF(left, top, left + w, top + h), null)
+                source.recycle()
+                val outputBitmap = if (removeBackground) {
+                    val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build())
+                    try {
+                        Tasks.await(segmenter.getInitTask())
+                        val mask = Tasks.await(segmenter.process(InputImage.fromBitmap(bitmap, 0)))
+                        val buffer = (mask.foregroundConfidenceMask ?: throw IllegalStateException("تعذر إزالة الخلفية.")).duplicate()
+                        buffer.rewind()
+                        val pixels = IntArray(512 * 512)
+                        bitmap.getPixels(pixels, 0, 512, 0, 0, 512, 512)
+                        for (i in pixels.indices) {
+                            val alpha = (android.graphics.Color.alpha(pixels[i]) * buffer.get().coerceIn(0f, 1f)).toInt()
+                            pixels[i] = (pixels[i] and 0x00FFFFFF) or (alpha shl 24)
+                        }
+                        Bitmap.createBitmap(pixels, 512, 512, Bitmap.Config.ARGB_8888)
+                    } finally { segmenter.close() }
+                } else bitmap
+                if (outputBitmap !== bitmap) bitmap.recycle()
+                val temp = File(cacheDir, "salah_static_${System.currentTimeMillis()}.webp")
+                var quality = 90
+                var encoded = false
+                while (quality >= 40) {
+                    temp.outputStream().use { encoded = outputBitmap.compress(Bitmap.CompressFormat.WEBP, quality, it) }
+                    if (encoded && temp.length() <= 100 * 1024L) break
+                    quality -= 10
+                }
+                outputBitmap.recycle()
+                if (!encoded || temp.length() > 100 * 1024L) throw IllegalStateException("حجم الصورة أكبر من 100 كيلوبايت، جرّب صورة أبسط.")
+                val name = "Salah_Static_Sticker_${System.currentTimeMillis()}.webp"
+                val packDir = File(filesDir, "static_stickers").apply { mkdirs() }
+                File(packDir, name).outputStream().use { out -> temp.inputStream().use { it.copyTo(out) } }
+                saveToLibrary(temp, name)
+                temp.delete()
+                contentResolver.notifyChange(Uri.parse("content://${StaticStickerContentProvider.AUTHORITY}/metadata"), null)
+                runOnUiThread { status.text = "تم إنشاء الاستيكر الثابت وحفظه داخل المكتبة فقط، من غير إضافته لمعرض الصور." }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "فشل إنشاء الاستيكر: ${e.message}" }
             }
-            val dest = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("تعذر حفظ ملف الاستيكر.")
-            contentResolver.openOutputStream(dest)?.use { out -> temp.inputStream().use { it.copyTo(out) } }
-            lastSticker = dest
-            temp.delete()
-            status.text = "تم إنشاء الاستيكر وحفظه في مكتبتك."
-        } catch (e: Exception) { status.text = "فشل إنشاء الاستيكر: " + e.message }
+        }.start()
     }
 
     private fun exportClip() {
