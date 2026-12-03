@@ -1,13 +1,13 @@
 package com.salah.stickers
 
 import android.app.Activity
-import android.content.ContentValues
 import android.content.Intent
+import android.app.AlertDialog
+import androidx.core.content.FileProvider
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
-import android.provider.MediaStore
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
         status = label("راجع اختياراتك ثم صدّر الاستيكر.", 13f, muted); r.addView(status)
         gap(r, 8)
         r.addView(button("تصدير الاستيكر", purple) {
-            if (selectedIsVideo) { exportAnimatedSticker(); if (includeAudio) exportClip() } else exportImageSticker()
+            if (selectedIsVideo) { exportAnimatedSticker { if (includeAudio) exportClip() } } else exportImageSticker()
         }, LinearLayout.LayoutParams(-1, dp(62)))
         gap(r, 10)
         r.addView(button("إضافة مجموعة الاستيكرات إلى واتساب", cyan) {
@@ -317,14 +317,14 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { status.text = "تعذر استخراج اللقطة: ${e.message}" }
     }
 
-    private fun exportAnimatedSticker() {
+    private fun exportAnimatedSticker(onComplete: (() -> Unit)? = null) {
         val uri = selected ?: run { status.text = "اختار فيديو الأول."; return }
         val startSec = (startInput.text.toString().toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
         val endSec = (endInput.text.toString().toDoubleOrNull() ?: 5.0).coerceAtLeast(0.0)
         if (endSec <= startSec) { status.text = "وقت النهاية لازم يكون بعد البداية."; return }
         if (endSec - startSec > 5.0) { status.text = "الستيكر المتحرك محدود بخمس ثوانٍ في النسخة دي. قلل المدة."; return }
         val savedCount = File(filesDir, "wa_stickers").listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
-        if (savedCount >= 10) { status.text = "مجموعة الاستيكرات المتحركة وصلت للحد الأقصى: 10 استيكرات."; return }
+        if (savedCount >= 30) { status.text = "مجموعة الاستيكرات المتحركة وصلت للحد الأقصى: 30 استيكرًا."; return }
 
         status.text = "جاري استخراج الإطارات وإزالة الخلفية…"
         Thread {
@@ -370,7 +370,7 @@ class MainActivity : ComponentActivity() {
                         ?: throw IllegalStateException("تعذر قراءة إطار من الفيديو.")
                     val inputBitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
                     val inputCanvas = Canvas(inputBitmap)
-                    inputCanvas.drawColor(android.graphics.Color.BLACK)
+                    inputCanvas.drawColor(android.graphics.Color.TRANSPARENT)
                     val ratio = minOf(512f / source.width, 512f / source.height)
                     val scaledWidth = (source.width * ratio).toInt().coerceAtLeast(1)
                     val scaledHeight = (source.height * ratio).toInt().coerceAtLeast(1)
