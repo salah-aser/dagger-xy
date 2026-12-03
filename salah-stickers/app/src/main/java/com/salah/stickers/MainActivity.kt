@@ -490,7 +490,7 @@ class MainActivity : ComponentActivity() {
             AlertDialog.Builder(this).setTitle("اختار التطبيق")
                 .setItems(arrayOf("WhatsApp", "WhatsApp Business")) { _, which ->
                     try { intent.setPackage(targets[which]); startActivity(intent) }
-                    catch (e: Exception) { status.text = "تعذر فتح واتساب: ${e.message}" }
+                    catch (e: Exception) { Toast.makeText(this, "تعذر فتح واتساب: ${e.message}", Toast.LENGTH_LONG).show() }
                 }.show()
         }
     }
