@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
         root.addView(Button(this).apply { text = "تصدير المقطع بالصوت"; setOnClickListener { exportClip() } })
         root.addView(Button(this).apply { text = "استخراج لقطة كستيكر WebP"; setOnClickListener { exportStickerFrame() } })
         root.addView(Button(this).apply { text = "مشاركة آخر فيديو"; setOnClickListener { shareLastVideo() } })
+        root.addView(Button(this).apply { text = "مشاركة آخر صورة ستيكر"; setOnClickListener { shareLastSticker() } })
         status = text("اختار فيديو للبدء.", 14f, 0xFFBDB6D8.toInt())
         root.addView(status)
         root.addView(text("تنبيه: واتساب لا يدعم الصوت داخل ملصقاته. الصوت يُحفظ في مقطع فيديو منفصل. لقطة WebP هنا صورة ثابتة وليست حزمة ملصقات متحركة.", 12f, 0xFFFFD18B.toInt()))
@@ -113,6 +114,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var lastVideo: Uri? = null
+    private var lastSticker: Uri? = null
     private fun exportStickerFrame() {
         val uri = selected ?: run { status.text = "اختار فيديو الأول."; return }
         try {
@@ -137,6 +139,7 @@ class MainActivity : ComponentActivity() {
                 bitmap.compress(Bitmap.CompressFormat.WEBP, 90, it)
             } ?: false
             bitmap.recycle()
+            if (saved) lastSticker = dest
             status.text = if (saved) "تم حفظ صورة WebP في Pictures/SalahStickers. دي صورة ثابتة وليست متحركة."
                 else "تعذر حفظ صورة الستيكر."
         } catch (e: Exception) { status.text = "تعذر استخراج اللقطة: ${e.message}" }
@@ -146,5 +149,15 @@ class MainActivity : ComponentActivity() {
         val uri = lastVideo ?: run { status.text = "صدّر مقطع فيديو الأول."; return }
         val intent = Intent(Intent.ACTION_SEND).apply { type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         startActivity(Intent.createChooser(intent, "مشاركة الفيديو"))
+    }
+
+    private fun shareLastSticker() {
+        val uri = lastSticker ?: run { status.text = "استخرج صورة ستيكر الأول."; return }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/webp"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, "مشاركة صورة الستيكر"))
     }
 }
