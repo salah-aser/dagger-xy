@@ -165,22 +165,35 @@ class MainActivity : ComponentActivity() {
         title(r, "استيكراتي المحفوظة")
         val dir = File(filesDir, "library").apply { mkdirs() }
         val files = dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList()
+        val animatedCount = File(filesDir, "wa_stickers").listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
+        val staticCount = File(filesDir, "static_stickers").listFiles()?.count { it.isFile && it.extension.equals("webp", true) } ?: 0
+        r.addView(button("إضافة مجموعة الاستيكرات المتحركة ($animatedCount)", cyan) { addStickerPackToWhatsApp(true) }, LinearLayout.LayoutParams(-1, dp(58)))
+        gap(r, 8)
+        r.addView(button("إضافة مجموعة الصور الثابتة ($staticCount)", purple) { addStickerPackToWhatsApp(false) }, LinearLayout.LayoutParams(-1, dp(58)))
+        gap(r, 16)
         if (files.isEmpty()) {
             r.addView(label("مكتبتك لسه فاضية", 20f, -1, true))
             r.addView(label("أي استيكر تصدّره هيظهر هنا.", 13f, muted))
         } else files.forEach { file ->
             val item = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = card(panel); setPadding(dp(12),dp(8),dp(12),dp(8)) }
             item.addView(label(file.name, 12f, -1), LinearLayout.LayoutParams(0,-2,1f))
-            item.addView(button("مشاركة", purple) {
-                if (file.extension.equals("webp", true)) {
-                    addStickerPackToWhatsApp()
+            val isVideo = file.extension.equals("mp4", true)
+            item.addView(button(if (isVideo) "مشاركة الفيديو بالصوت" else "استيكر محفوظ", if (isVideo) purple else panel) {
+                if (!isVideo) {
+                    Toast.makeText(this, "استخدم زر إضافة المجموعة بالأعلى لإضافة الاستيكرات إلى واتساب.", Toast.LENGTH_LONG).show()
                     return@button
                 }
-                val mime = "video/mp4"
-                val collection = if (mime == "video/mp4") MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-                val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME,file.name); put(MediaStore.MediaColumns.MIME_TYPE,mime); put(MediaStore.MediaColumns.RELATIVE_PATH,if (mime=="video/mp4") "Movies/SalahStickers" else "Pictures/SalahStickers") }
-                val u = contentResolver.insert(collection,values)
-                if (u != null) { contentResolver.openOutputStream(u)?.use { out -> file.inputStream().use { it.copyTo(out) } }; startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type=mime; putExtra(Intent.EXTRA_STREAM,u); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) },"مشاركة")) }
+                try {
+                    val uri = FileProvider.getUriForFile(this, "\${packageName}.fileprovider", file)
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "video/mp4"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(send, "مشاركة الفيديو الأصلي بالصوت"))
+                } catch (e: Exception) {
+                    Toast.makeText(this, "تعذر مشاركة الفيديو: \${e.message}", Toast.LENGTH_LONG).show()
+                }
             })
             r.addView(item, LinearLayout.LayoutParams(-1,-2)); gap(r,8)
         }
